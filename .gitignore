@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+venv/
+.venv/
+backend/venv/
+backend/.venv/
+
+# Python cache & tests
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Build outputs
+frontend/dist/
+frontend/.vite/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Datasets & trained models
+ml/datasets/
+ml/data/
+*.zip
+*.tar.gz
+*.h5
+*.keras
+*.tflite
+*.onnx
+*.pt
+*.pth
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

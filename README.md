@@ -36,3 +36,17 @@ npm run dev
 ```
 
 Open `http://localhost:5173` in your browser. The app checks `GET /health` on the backend (`http://localhost:8000/health`) and displays the connection status.
+
+## Phase 2: Farmer UI (Sample Data)
+
+- **Screens:** `Home`, `Check Crop`, `Reports`, and `Help` with a 4-item fixed bottom menu and header language switcher.
+- **Languages:** English, Kannada (`ಕನ್ನಡ`), and Hindi (`हिन्दी`) via `react-i18next` and translation files in `frontend/src/locales/`.
+- **Accessibility & Farmer-first design:** Mobile-first (`360px+`), `>= 48px` touch targets, `>= 18px` body text, high-contrast sunlight-readable colours, colour + icon + text status badges (`Good`, `Watch`, `Act now`), conditional `Listen` speech button (shown only when a device voice is available for the active language), and `Demo` labels on sample data.
+
+Run the frontend locally:
+
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```

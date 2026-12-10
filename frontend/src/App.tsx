@@ -1,81 +1,73 @@
-import { useCallback, useEffect, useState } from 'react'
-
-type ConnectionState = 'loading' | 'connected' | 'error'
+import { WifiOff } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { BottomNav } from './components/BottomNav'
+import { Header } from './components/Header'
+import { CheckCropScreen } from './screens/CheckCropScreen'
+import { HelpScreen } from './screens/HelpScreen'
+import { HomeScreen } from './screens/HomeScreen'
+import { ReportsScreen } from './screens/ReportsScreen'
+import type { TabId } from './types'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 export default function App() {
-  const [status, setStatus] = useState<ConnectionState>('loading')
-  const [message, setMessage] = useState<string>('Checking connection...')
+  const { t } = useTranslation()
+  const [activeTab, setActiveTab] = useState<TabId>('home')
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null)
+  const [isOffline, setIsOffline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  )
 
-  const checkHealth = useCallback(async () => {
-    setStatus('loading')
-    setMessage('Checking connection...')
-    try {
-      const response = await fetch(`${API_BASE_URL}/health`)
-      if (!response.ok) {
-        throw new Error(`Server returned ${response.status}`)
-      }
-      const data: { status?: string } = await response.json()
-      if (data.status === 'ok') {
-        setStatus('connected')
-        setMessage('Backend is connected and ready.')
-      } else {
-        throw new Error('Unexpected response from backend')
-      }
-    } catch {
-      setStatus('error')
-      setMessage('Cannot reach backend. Please check if the server is running.')
+  useEffect(() => {
+    const handleOnline = () => setIsOffline(false)
+    const handleOffline = () => setIsOffline(true)
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
     }
   }, [])
 
   useEffect(() => {
-    checkHealth()
-  }, [checkHealth])
+    let cancelled = false
+    fetch(`${API_BASE_URL}/health`)
+      .then((res) => {
+        if (!cancelled) setBackendOnline(res.ok)
+      })
+      .catch(() => {
+        if (!cancelled) setBackendOnline(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   return (
-    <main className="min-h-screen flex items-center justify-center p-4 bg-stone-100">
-      <section className="w-full max-w-md bg-white border-2 border-stone-300 rounded-2xl p-6 shadow-sm space-y-6">
-        <header className="space-y-1">
-          <h1 className="text-3xl font-bold text-green-900">AGRO NOVA</h1>
-          <p className="text-lg text-stone-700">Crop Inspection Assistant</p>
-        </header>
+    <div className="min-h-screen bg-stone-100 text-stone-950 text-lg">
+      <Header backendOnline={backendOnline} isOffline={isOffline} />
 
-        <div
-          className={`rounded-xl p-4 border-2 flex items-start gap-3 ${
-            status === 'connected'
-              ? 'bg-green-50 border-green-700 text-green-950'
-              : status === 'error'
-                ? 'bg-red-50 border-red-700 text-red-950'
-                : 'bg-amber-50 border-amber-600 text-amber-950'
-          }`}
-          role="status"
-          aria-live="polite"
-        >
-          <span className="text-2xl leading-none" aria-hidden="true">
-            {status === 'connected' ? '✅' : status === 'error' ? '⚠️' : '⏳'}
-          </span>
-          <div className="space-y-1">
-            <p className="text-xl font-bold">
-              {status === 'connected'
-                ? 'Connected'
-                : status === 'error'
-                  ? 'Not Connected'
-                  : 'Connecting'}
-            </p>
-            <p className="text-lg">{message}</p>
+      <main className="max-w-lg mx-auto px-4 pt-4 pb-24 space-y-4">
+        {isOffline && (
+          <div
+            role="status"
+            className="flex items-center gap-2 p-3 rounded-xl bg-amber-100 border-2 border-amber-700 text-stone-950 font-bold text-base"
+          >
+            <WifiOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>{t('common.offline')}</span>
           </div>
-        </div>
+        )}
 
-        <button
-          type="button"
-          onClick={checkHealth}
-          className="w-full min-h-[52px] px-5 py-3 rounded-xl bg-green-800 hover:bg-green-900 text-white text-lg font-bold flex items-center justify-center gap-2 transition-colors"
-        >
-          <span aria-hidden="true">🔄</span>
-          <span>Check Connection</span>
-        </button>
-      </section>
-    </main>
+        {activeTab === 'home' && (
+          <HomeScreen onGoToCheckCrop={() => setActiveTab('check')} />
+        )}
+        {activeTab === 'check' && <CheckCropScreen />}
+        {activeTab === 'reports' && <ReportsScreen />}
+        {activeTab === 'help' && <HelpScreen />}
+      </main>
+
+      <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
+    </div>
   )
 }

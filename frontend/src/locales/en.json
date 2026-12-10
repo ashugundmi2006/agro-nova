@@ -1,0 +1,88 @@
+{
+  "appName": "AGRO NOVA",
+  "demoBadge": "Demo",
+  "demoNotice": "Showing sample data until the robot is connected.",
+  "languageLabel": "Language",
+  "languages": {
+    "en": "English",
+    "kn": "ಕನ್ನಡ",
+    "hi": "हिन्दी"
+  },
+  "nav": {
+    "home": "Home",
+    "checkCrop": "Check Crop",
+    "reports": "Reports",
+    "help": "Help"
+  },
+  "status": {
+    "good": "Good",
+    "watch": "Watch",
+    "act_now": "Act now"
+  },
+  "common": {
+    "listen": "Listen",
+    "stopListening": "Stop",
+    "loading": "Loading...",
+    "offline": "No internet connection. Showing saved sample view.",
+    "error": "Could not load data. Please try again.",
+    "retry": "Try Again",
+    "backendConnected": "Server ready",
+    "backendDisconnected": "Server offline"
+  },
+  "home": {
+    "cropStatusTitle": "Field Crop Status",
+    "cropSummaryWatch": "Some leaves look spotted in North Field. Check your crop soon.",
+    "temperature": "Temperature",
+    "humidity": "Humidity",
+    "soilMoisture": "Soil Moisture",
+    "robotStatus": "Robot Status",
+    "robotIdle": "Waiting (Battery 85%)",
+    "mainAction": "Check Crop Now",
+    "fieldLabel": "North Field"
+  },
+  "checkCrop": {
+    "title": "Check Crop",
+    "subtitle": "Take or pick a clear photo of a leaf.",
+    "mainAction": "Take or Pick Leaf Photo",
+    "sampleTitle": "Sample Check",
+    "sampleResult": "Leaf problem: Early leaf spots",
+    "sampleConfidence": "Confidence: Medium (Sample)",
+    "sampleNextStep": "Next step: Show this leaf to your local agriculture officer or Krishi Vigyan Kendra.",
+    "clearPhoto": "Remove Photo",
+    "emptyPhoto": "No photo picked yet. Tap the button above to pick a leaf photo."
+  },
+  "reports": {
+    "title": "Past Reports",
+    "empty": "No reports yet.",
+    "items": {
+      "r1": {
+        "title": "Leaf problem",
+        "field": "North Field",
+        "date": "Today, 9:30 AM",
+        "summary": "Spots seen on lower leaves. Ask your local agriculture officer or Krishi Vigyan Kendra."
+      },
+      "r2": {
+        "title": "Dry soil",
+        "field": "East Field",
+        "date": "Yesterday, 5:15 PM",
+        "summary": "Soil is getting dry. Plan watering soon."
+      },
+      "r3": {
+        "title": "Healthy leaves",
+        "field": "South Field",
+        "date": "2 days ago",
+        "summary": "Leaves look green and healthy. Keep normal care."
+      }
+    }
+  },
+  "help": {
+    "title": "Help & Guide",
+    "meaningTitle": "What the colours mean",
+    "goodDesc": "Good: Crop looks healthy. Keep normal care.",
+    "watchDesc": "Watch: Small change seen. Check the field soon.",
+    "actNowDesc": "Act now: Problem needs attention. Contact your agriculture officer or Krishi Vigyan Kendra.",
+    "expertTitle": "Need expert advice?",
+    "expertBody": "For leaf problems or treatment advice, always ask your local Agriculture Officer or Krishi Vigyan Kendra (KVK).",
+    "mainAction": "Call Kisan Call Centre (1800-180-1551)"
+  }
+}

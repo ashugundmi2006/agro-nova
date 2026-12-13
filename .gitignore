@@ -26,6 +26,10 @@ frontend/.vite/
 *.sqlite
 *.sqlite3
 
+# Uploaded images
+uploads/
+backend/uploads/
+
 # Datasets & trained models
 ml/datasets/
 ml/data/

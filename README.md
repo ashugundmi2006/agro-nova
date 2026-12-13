@@ -50,3 +50,20 @@ cd frontend
 npm.cmd install
 npm.cmd run dev
 ```
+
+## Phase 3: Backend, Database & Robot Simulator
+
+- **Database (SQLite + SQLAlchemy):** Tables `fields`, `sensor_readings`, `images`, and `reports` in `backend/app/models.py`.
+- **Environment:** Copy `backend/.env.example` to `backend/.env` and set `DEVICE_API_KEY`.
+- **APIs:**
+  - `POST /sensor-data` (requires `X-API-Key` header) and `GET /sensor-data`
+  - `POST /images` (requires `X-API-Key` header; validates JPEG/PNG/WebP and size <= 5 MB)
+  - `GET /reports` and `GET /reports/{id}`
+- **Robot Simulator:**
+
+```powershell
+cd backend
+.\venv\Scripts\python.exe simulator.py --once
+```
+
+Omit `--once` to stream simulated readings every 5 seconds to the backend, which automatically appear on the Home screen.

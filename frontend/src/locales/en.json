@@ -31,12 +31,24 @@
   },
   "home": {
     "cropStatusTitle": "Field Crop Status",
-    "cropSummaryWatch": "Some leaves look spotted in North Field. Check your crop soon.",
+    "cropSummaryGood": "Crop conditions look healthy right now. Keep normal care.",
+    "cropSummaryWatch": "Some readings need attention. Check your crop soon.",
+    "cropSummaryActNow": "Urgent field alert. Check your crop and contact an agriculture officer.",
     "temperature": "Temperature",
     "humidity": "Humidity",
     "soilMoisture": "Soil Moisture",
     "robotStatus": "Robot Status",
     "robotIdle": "Waiting (Battery 85%)",
+    "battery": "Battery {{pct}}%",
+    "robotStates": {
+      "idle": "Waiting",
+      "inspecting": "Checking field",
+      "charging": "Charging",
+      "stopped": "Stopped",
+      "error": "Needs help"
+    },
+    "noSensorData": "No robot readings yet. Start the simulator to see live values.",
+    "refresh": "Refresh",
     "mainAction": "Check Crop Now",
     "fieldLabel": "North Field"
   },

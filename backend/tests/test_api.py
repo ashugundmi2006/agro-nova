@@ -1,0 +1,139 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.config import settings
+from app.database import Base, get_db
+from app.main import app, seed_initial_data
+
+
+@pytest.fixture()
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "upload_dir", tmp_path / "uploads")
+    monkeypatch.setattr(settings, "device_api_key", "test-secret-key")
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    db = TestingSessionLocal()
+    seed_initial_data(db)
+    db.close()
+
+    def override_get_db():
+        db_session = TestingSessionLocal()
+        try:
+            yield db_session
+        finally:
+            db_session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+def test_post_sensor_data_requires_api_key(client: TestClient):
+    payload = {
+        "temperature_c": 28.5,
+        "humidity_pct": 62.0,
+        "soil_moisture_pct": 48.0,
+    }
+    resp_missing = client.post("/sensor-data", json=payload)
+    assert resp_missing.status_code == 401
+
+    resp_wrong = client.post(
+        "/sensor-data",
+        json=payload,
+        headers={"X-API-Key": "wrong-key"},
+    )
+    assert resp_wrong.status_code == 401
+
+
+def test_post_sensor_data_validates_bounds(client: TestClient):
+    resp = client.post(
+        "/sensor-data",
+        json={
+            "temperature_c": 28.5,
+            "humidity_pct": 140.0,
+            "soil_moisture_pct": 48.0,
+        },
+        headers={"X-API-Key": "test-secret-key"},
+    )
+    assert resp.status_code == 422
+
+
+def test_sensor_data_round_trip(client: TestClient):
+    post_resp = client.post(
+        "/sensor-data",
+        json={
+            "field_name": "North Field",
+            "temperature_c": 29.2,
+            "humidity_pct": 60.0,
+            "soil_moisture_pct": 55.0,
+            "robot_status": "inspecting",
+            "battery_pct": 88,
+            "is_demo": True,
+        },
+        headers={"X-API-Key": "test-secret-key"},
+    )
+    assert post_resp.status_code == 201
+    created = post_resp.json()
+    assert created["temperature_c"] == 29.2
+    assert created["crop_status"] == "good"
+    assert created["is_demo"] is True
+
+    get_resp = client.get("/sensor-data?limit=5")
+    assert get_resp.status_code == 200
+    items = get_resp.json()
+    assert len(items) == 1
+    assert items[0]["id"] == created["id"]
+    assert items[0]["robot_status"] == "inspecting"
+
+
+def test_upload_image_auth_validation_and_success(client: TestClient):
+    unauth = client.post(
+        "/images",
+        files={"file": ("leaf.png", b"\x89PNG\r\n\x1a\n", "image/png")},
+    )
+    assert unauth.status_code == 401
+
+    bad_type = client.post(
+        "/images",
+        headers={"X-API-Key": "test-secret-key"},
+        files={"file": ("notes.txt", b"hello", "text/plain")},
+    )
+    assert bad_type.status_code == 400
+
+    ok = client.post(
+        "/images",
+        headers={"X-API-Key": "test-secret-key"},
+        files={"file": ("leaf.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+        data={"is_demo": "true"},
+    )
+    assert ok.status_code == 201
+    body = ok.json()
+    assert body["filename"] == "leaf.png"
+    assert body["content_type"] == "image/png"
+    assert body["size_bytes"] > 0
+
+
+def test_reports_list_and_detail(client: TestClient):
+    list_resp = client.get("/reports")
+    assert list_resp.status_code == 200
+    reports = list_resp.json()
+    assert len(reports) >= 3
+
+    first_id = reports[0]["id"]
+    detail_resp = client.get(f"/reports/{first_id}")
+    assert detail_resp.status_code == 200
+    assert detail_resp.json()["id"] == first_id
+
+    missing_resp = client.get("/reports/999999")
+    assert missing_resp.status_code == 404

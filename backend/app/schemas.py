@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field as PydanticField
 
 RobotStatus = Literal["idle", "inspecting", "charging", "stopped", "error"]
 CropStatus = Literal["good", "watch", "act_now"]
+ConfidenceLevel = Literal["high", "medium", "low"]
 
 
 class SensorReadingCreate(BaseModel):
@@ -54,6 +55,21 @@ class ReportOut(BaseModel):
     image_id: int | None
     title: str
     status: CropStatus
+    summary: str
+    next_step: str
+    is_demo: bool
+    created_at: datetime
+
+
+class PredictOut(BaseModel):
+    report_id: int
+    image_id: int
+    image_url: str
+    field_name: str
+    title: str
+    status: CropStatus
+    confidence_level: ConfidenceLevel
+    confidence_score: float
     summary: str
     next_step: str
     is_demo: bool

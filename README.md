@@ -67,3 +67,9 @@ cd backend
 ```
 
 Omit `--once` to stream simulated readings every 5 seconds to the backend, which automatically appear on the Home screen.
+
+## Phase 4: Crop Check Flow
+
+- **Mock Predictor Interface:** `backend/app/predictor.py` defines a clean `LeafPredictor` interface and `MockLeafPredictor` (`is_demo=True`) with low-confidence guidance (`"Not sure, please ask an expert"`) and no invented pesticide names or dosages.
+- **Prediction API:** `POST /predict` validates image type (`image/jpeg`, `image/png`, `image/webp`) and size (`<= 5 MB`), stores the uploaded image (`GET /images/{id}`), and saves each check as a `Report` in SQLite.
+- **Check Crop Screen:** Validates photo type and size, uploads to `POST /predict`, displays the photo, status (`Good` / `Watch` / `Act now`), simple-word confidence, next step, `Demo` badge, `Listen` button (where supported), and saves the check to Reports.

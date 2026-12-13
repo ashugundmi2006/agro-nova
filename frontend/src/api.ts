@@ -46,3 +46,39 @@ export async function fetchReports(): Promise<ReportItem[]> {
   }
   return response.json()
 }
+
+export type ConfidenceLevel = 'high' | 'medium' | 'low'
+
+export interface PredictResponse {
+  report_id: number
+  image_id: number
+  image_url: string
+  field_name: string
+  title: string
+  status: StatusLevel
+  confidence_level: ConfidenceLevel
+  confidence_score: number
+  summary: string
+  next_step: string
+  is_demo: boolean
+  created_at: string
+}
+
+export async function predictLeaf(
+  file: File,
+  fieldName = 'North Field',
+): Promise<PredictResponse> {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('field_name', fieldName)
+
+  const response = await fetch(`${API_BASE_URL}/predict`, {
+    method: 'POST',
+    body: formData,
+  })
+  if (!response.ok) {
+    const err = await response.json().catch(() => null)
+    throw new Error(err?.detail || `HTTP ${response.status}`)
+  }
+  return response.json()
+}

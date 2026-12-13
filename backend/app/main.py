@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
@@ -11,9 +12,11 @@ from app.auth import require_device_api_key
 from app.config import settings
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import Field, ImageRecord, Report, SensorReading
+from app.predictor import get_predictor
 from app.schemas import (
     CropStatus,
     ImageOut,
+    PredictOut,
     ReportOut,
     SensorReadingCreate,
     SensorReadingOut,
@@ -204,15 +207,12 @@ def list_sensor_readings(
     return [_serialize_reading(r) for r in readings]
 
 
-@app.post("/images", response_model=ImageOut, status_code=status.HTTP_201_CREATED)
-async def upload_image(
-    file: UploadFile = File(...),
-    field_id: int | None = Form(default=None),
-    is_demo: bool = Form(default=True),
-    _: str = Depends(require_device_api_key),
-    db: Session = Depends(get_db),
-) -> ImageOut:
-    """Upload a crop image from the robot or simulator (requires device API key)."""
+async def _validate_and_save_image(
+    file: UploadFile,
+    field_id: int | None,
+    is_demo: bool,
+    db: Session,
+) -> tuple[ImageRecord, bytes]:
     if file.content_type not in ALLOWED_IMAGE_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -231,9 +231,6 @@ async def upload_image(
             detail="Image is too large. Maximum size is 5 MB.",
         )
 
-    if field_id is not None:
-        _resolve_field(db, field_id, None)
-
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     ext = Path(file.filename or "image.jpg").suffix.lower() or ".jpg"
     stored_name = f"{uuid4().hex}{ext}"
@@ -251,7 +248,81 @@ async def upload_image(
     db.add(record)
     db.commit()
     db.refresh(record)
+    return record, contents
+
+
+@app.post("/images", response_model=ImageOut, status_code=status.HTTP_201_CREATED)
+async def upload_image(
+    file: UploadFile = File(...),
+    field_id: int | None = Form(default=None),
+    is_demo: bool = Form(default=True),
+    _: str = Depends(require_device_api_key),
+    db: Session = Depends(get_db),
+) -> ImageOut:
+    """Upload a crop image from the robot or simulator (requires device API key)."""
+    if field_id is not None:
+        _resolve_field(db, field_id, None)
+
+    record, _ = await _validate_and_save_image(file, field_id, is_demo, db)
     return ImageOut.model_validate(record)
+
+
+@app.get("/images/{image_id}")
+def get_image(image_id: int, db: Session = Depends(get_db)) -> FileResponse:
+    """Serve a previously uploaded crop image."""
+    record = db.query(ImageRecord).filter(ImageRecord.id == image_id).first()
+    if record is None or not Path(record.file_path).exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Image not found",
+        )
+    return FileResponse(path=record.file_path, media_type=record.content_type)
+
+
+@app.post("/predict", response_model=PredictOut, status_code=status.HTTP_201_CREATED)
+async def predict_leaf(
+    file: UploadFile = File(...),
+    field_name: str = Form(default="North Field"),
+    db: Session = Depends(get_db),
+) -> PredictOut:
+    """Check a farmer-uploaded leaf photo and save the result as a report."""
+    field = _resolve_field(db, None, field_name)
+    predictor = get_predictor()
+
+    record, contents = await _validate_and_save_image(file, field.id, True, db)
+    result = predictor.predict(contents, record.filename)
+
+    if result.is_demo != record.is_demo:
+        record.is_demo = result.is_demo
+        db.commit()
+
+    report = Report(
+        field_id=field.id,
+        image_id=record.id,
+        title=result.title,
+        status=result.status,
+        summary=result.summary,
+        next_step=result.next_step,
+        is_demo=result.is_demo,
+    )
+    db.add(report)
+    db.commit()
+    db.refresh(report)
+
+    return PredictOut(
+        report_id=report.id,
+        image_id=record.id,
+        image_url=f"/images/{record.id}",
+        field_name=field.name,
+        title=report.title,
+        status=result.status,
+        confidence_level=result.confidence_level,
+        confidence_score=result.confidence_score,
+        summary=report.summary,
+        next_step=report.next_step,
+        is_demo=report.is_demo,
+        created_at=report.created_at,
+    )
 
 
 @app.get("/reports", response_model=list[ReportOut])

@@ -137,3 +137,37 @@ def test_reports_list_and_detail(client: TestClient):
 
     missing_resp = client.get("/reports/999999")
     assert missing_resp.status_code == 404
+
+
+def test_predict_validation_and_saved_demo_report(client: TestClient):
+    bad_type = client.post(
+        "/predict",
+        files={"file": ("notes.txt", b"not an image", "text/plain")},
+    )
+    assert bad_type.status_code == 400
+
+    too_big = client.post(
+        "/predict",
+        files={"file": ("huge.png", b"x" * (5 * 1024 * 1024 + 1), "image/png")},
+    )
+    assert too_big.status_code == 400
+
+    ok = client.post(
+        "/predict",
+        files={"file": ("tomato_leaf.png", b"\x89PNG\r\n\x1a\nleaf", "image/png")},
+        data={"field_name": "North Field"},
+    )
+    assert ok.status_code == 201
+    pred = ok.json()
+    assert pred["is_demo"] is True
+    assert pred["confidence_level"] in {"high", "medium", "low"}
+    assert pred["report_id"] >= 1
+
+    saved_report = client.get(f"/reports/{pred['report_id']}")
+    assert saved_report.status_code == 200
+    report_body = saved_report.json()
+    assert report_body["is_demo"] is True
+    assert report_body["image_id"] == pred["image_id"]
+
+    img_resp = client.get(pred["image_url"])
+    assert img_resp.status_code == 200

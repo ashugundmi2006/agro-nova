@@ -56,11 +56,19 @@
     "title": "Check Crop",
     "subtitle": "Take or pick a clear photo of a leaf.",
     "mainAction": "Take or Pick Leaf Photo",
-    "sampleTitle": "Sample Check",
-    "sampleResult": "Leaf problem: Early leaf spots",
-    "sampleConfidence": "Confidence: Medium (Sample)",
-    "sampleNextStep": "Next step: Show this leaf to your local agriculture officer or Krishi Vigyan Kendra.",
-    "clearPhoto": "Remove Photo",
+    "checking": "Checking leaf photo...",
+    "invalidType": "Please pick a JPG, PNG, or WebP photo.",
+    "tooLarge": "Photo is too large. Please pick a photo smaller than 5 MB.",
+    "uploadFailed": "Could not check the photo. Please check your connection and try again.",
+    "savedNotice": "Saved to Reports",
+    "confidenceLabel": "How sure",
+    "confidence": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Not sure, please ask an expert"
+    },
+    "resultTitle": "Crop Check Result",
+    "clearPhoto": "Check Another Leaf",
     "emptyPhoto": "No photo picked yet. Tap the button above to pick a leaf photo."
   },
   "reports": {

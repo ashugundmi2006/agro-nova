@@ -73,3 +73,43 @@ Omit `--once` to stream simulated readings every 5 seconds to the backend, which
 - **Mock Predictor Interface:** `backend/app/predictor.py` defines a clean `LeafPredictor` interface and `MockLeafPredictor` (`is_demo=True`) with low-confidence guidance (`"Not sure, please ask an expert"`) and no invented pesticide names or dosages.
 - **Prediction API:** `POST /predict` validates image type (`image/jpeg`, `image/png`, `image/webp`) and size (`<= 5 MB`), stores the uploaded image (`GET /images/{id}`), and saves each check as a `Report` in SQLite.
 - **Check Crop Screen:** Validates photo type and size, uploads to `POST /predict`, displays the photo, status (`Good` / `Watch` / `Act now`), simple-word confidence, next step, `Demo` badge, `Listen` button (where supported), and saves the check to Reports.
+
+## Phase 5: Real AI Disease Model (Tomato Leaves Only)
+
+> **Scope:** Only **tomato leaves** are supported. Predictions below the `0.65` confidence threshold return `"Not sure, please ask an expert"` and advise contacting the local agriculture officer or Krishi Vigyan Kendra.
+
+- **Architecture:** MobileNetV2 (ImageNet transfer learning) trained in `ml/train.py`.
+- **Dataset:** PlantVillage tomato leaf classes (10 classes), stratified split:
+  - Train: `12,707` | Validation: `2,719` | Test: `2,734`
+- **Best Validation Accuracy:** `92.90%` (`0.9290`)
+- **Held-Out Test Accuracy:** `93.45%` (`0.9345`)
+
+### Per-Class Test Results
+
+| Class | Precision | Recall | F1-Score | Support |
+| --- | ---: | ---: | ---: | ---: |
+| `Tomato___Bacterial_spot` | 0.9470 | 0.9500 | 0.9485 | 320 |
+| `Tomato___Early_blight` | 0.8692 | 0.7533 | 0.8071 | 150 |
+| `Tomato___healthy` | 0.9588 | 0.9708 | 0.9648 | 240 |
+| `Tomato___Late_blight` | 0.9333 | 0.9268 | 0.9301 | 287 |
+| `Tomato___Leaf_Mold` | 0.9122 | 0.9375 | 0.9247 | 144 |
+| `Tomato___Septoria_leaf_spot` | 0.9351 | 0.9176 | 0.9263 | 267 |
+| `Tomato___Spider_mites Two-spotted_spider_mite` | 0.9051 | 0.9087 | 0.9069 | 252 |
+| `Tomato___Target_Spot` | 0.8273 | 0.8585 | 0.8426 | 212 |
+| `Tomato___Tomato_mosaic_virus` | 0.9821 | 0.9649 | 0.9735 | 57 |
+| `Tomato___Tomato_Yellow_Leaf_Curl_Virus` | 0.9718 | 0.9851 | 0.9784 | 805 |
+
+### Confusion Matrix (Rows = True, Cols = Predicted, Same Class Order)
+
+```text
+[[304,   1,   1,   2,   0,   2,   0,   2,   0,   8],
+ [  3, 113,   1,   9,   1,   7,   1,  12,   0,   3],
+ [  0,   0, 233,   0,   0,   0,   3,   4,   0,   0],
+ [  1,   9,   0, 266,   5,   2,   0,   3,   0,   1],
+ [  1,   3,   0,   0, 135,   4,   1,   0,   0,   0],
+ [  4,   3,   1,   5,   2, 245,   2,   2,   1,   2],
+ [  0,   0,   2,   0,   1,   1, 229,  15,   0,   4],
+ [  4,   0,   5,   1,   1,   1,  13, 182,   0,   5],
+ [  0,   0,   0,   0,   2,   0,   0,   0,  55,   0],
+ [  4,   1,   0,   2,   1,   0,   4,   0,   0, 793]]
+```

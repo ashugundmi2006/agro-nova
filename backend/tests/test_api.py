@@ -1,3 +1,5 @@
+from io import BytesIO
+from PIL import Image
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -152,22 +154,39 @@ def test_predict_validation_and_saved_demo_report(client: TestClient):
     )
     assert too_big.status_code == 400
 
+    corrupt = client.post(
+        "/predict",
+        files={"file": ("broken.png", b"\x89PNG\r\n\x1a\nleaf", "image/png")},
+    )
+    assert corrupt.status_code == 400
+
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), color=(34, 139, 34)).save(buf, format="PNG")
     ok = client.post(
         "/predict",
-        files={"file": ("tomato_leaf.png", b"\x89PNG\r\n\x1a\nleaf", "image/png")},
+        files={"file": ("tomato_leaf.png", buf.getvalue(), "image/png")},
         data={"field_name": "North Field"},
     )
     assert ok.status_code == 201
     pred = ok.json()
-    assert pred["is_demo"] is True
     assert pred["confidence_level"] in {"high", "medium", "low"}
     assert pred["report_id"] >= 1
 
     saved_report = client.get(f"/reports/{pred['report_id']}")
     assert saved_report.status_code == 200
     report_body = saved_report.json()
-    assert report_body["is_demo"] is True
     assert report_body["image_id"] == pred["image_id"]
 
     img_resp = client.get(pred["image_url"])
     assert img_resp.status_code == 200
+
+
+def test_predict_uses_mock_when_flag_set(client: TestClient, monkeypatch):
+    monkeypatch.setenv("AGRO_NOVA_USE_MOCK_PREDICTOR", "1")
+    resp = client.post(
+        "/predict",
+        files={"file": ("tomato_leaf.png", b"\x89PNG\r\n\x1a\nleaf", "image/png")},
+        data={"field_name": "North Field"},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["is_demo"] is True

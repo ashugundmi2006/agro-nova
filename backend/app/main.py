@@ -290,7 +290,13 @@ async def predict_leaf(
     predictor = get_predictor()
 
     record, contents = await _validate_and_save_image(file, field.id, True, db)
-    result = predictor.predict(contents, record.filename)
+    try:
+        result = predictor.predict(contents, record.filename)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
 
     if result.is_demo != record.is_demo:
         record.is_demo = result.is_demo

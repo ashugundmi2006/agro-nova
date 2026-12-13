@@ -80,6 +80,9 @@ export function CheckCropScreen() {
           {t('checkCrop.title')}
         </h2>
         <p className="text-lg text-stone-800">{t('checkCrop.subtitle')}</p>
+        <p className="text-base font-bold text-green-950 bg-green-50 border border-green-700 rounded-xl px-3 py-2">
+          {t('checkCrop.tomatoOnly')}
+        </p>
 
         <input
           ref={fileInputRef}

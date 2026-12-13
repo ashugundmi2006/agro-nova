@@ -54,7 +54,8 @@
   },
   "checkCrop": {
     "title": "Check Crop",
-    "subtitle": "Take or pick a clear photo of a leaf.",
+    "subtitle": "Take or pick a clear photo of a tomato leaf.",
+    "tomatoOnly": "Only tomato leaves are supported.",
     "mainAction": "Take or Pick Leaf Photo",
     "checking": "Checking leaf photo...",
     "invalidType": "Please pick a JPG, PNG, or WebP photo.",

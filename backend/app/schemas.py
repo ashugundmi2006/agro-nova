@@ -53,10 +53,15 @@ class ReportOut(BaseModel):
     field_id: int
     field_name: str
     image_id: int | None
+    image_url: str | None = None
     title: str
     status: CropStatus
     summary: str
     next_step: str
+    latitude: float | None = None
+    longitude: float | None = None
+    location_label: str | None = None
+    is_location_demo: bool = True
     is_demo: bool
     created_at: datetime
 
@@ -72,5 +77,9 @@ class PredictOut(BaseModel):
     confidence_score: float
     summary: str
     next_step: str
+    latitude: float | None = None
+    longitude: float | None = None
+    location_label: str | None = None
+    is_location_demo: bool = True
     is_demo: bool
     created_at: datetime

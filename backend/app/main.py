@@ -1,17 +1,19 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+import random
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from sqlalchemy import desc
+from fastapi.responses import FileResponse, Response
+from sqlalchemy import desc, inspect, text
 from sqlalchemy.orm import Session
 
 from app.auth import require_device_api_key
 from app.config import settings
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import Field, ImageRecord, Report, SensorReading
+from app.pdf_export import render_report_pdf
 from app.predictor import get_predictor
 from app.schemas import (
     CropStatus,
@@ -39,6 +41,36 @@ def compute_crop_status(
     return "good"
 
 
+def _simulated_location(field_name: str, seed_offset: int = 0) -> tuple[float, float, str]:
+    """Return simulated Demo coordinates around a sample farm plot."""
+    base_lat, base_lng = 12.9716, 77.5946
+    rng = random.Random(f"{field_name}:{seed_offset}")
+    lat = round(base_lat + rng.uniform(-0.0018, 0.0018), 5)
+    lng = round(base_lng + rng.uniform(-0.0018, 0.0018), 5)
+    return lat, lng, f"{field_name} (Demo GPS)"
+
+
+def _ensure_report_location_columns() -> None:
+    """Add Phase 6 location columns to existing SQLite databases if missing."""
+    inspector = inspect(engine)
+    if "reports" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("reports")}
+    statements = []
+    if "latitude" not in existing:
+        statements.append("ALTER TABLE reports ADD COLUMN latitude FLOAT")
+    if "longitude" not in existing:
+        statements.append("ALTER TABLE reports ADD COLUMN longitude FLOAT")
+    if "location_label" not in existing:
+        statements.append("ALTER TABLE reports ADD COLUMN location_label VARCHAR(120)")
+    if "is_location_demo" not in existing:
+        statements.append("ALTER TABLE reports ADD COLUMN is_location_demo BOOLEAN NOT NULL DEFAULT 1")
+    if statements:
+        with engine.begin() as conn:
+            for stmt in statements:
+                conn.execute(text(stmt))
+
+
 def seed_initial_data(db: Session) -> None:
     """Seed a default field and demo reports when the database is empty."""
     default_field = db.query(Field).filter(Field.name == "North Field").first()
@@ -56,6 +88,10 @@ def seed_initial_data(db: Session) -> None:
                 status="act_now",
                 summary="Spots seen on lower leaves in North Field.",
                 next_step="Show this leaf to your local agriculture officer or Krishi Vigyan Kendra.",
+                latitude=12.9721,
+                longitude=77.5941,
+                location_label="North Field - Row 3 (Demo GPS)",
+                is_location_demo=True,
                 is_demo=True,
             ),
             Report(
@@ -64,6 +100,10 @@ def seed_initial_data(db: Session) -> None:
                 status="watch",
                 summary="Soil moisture is dropping below ideal range.",
                 next_step="Check field irrigation and plan watering soon.",
+                latitude=12.9713,
+                longitude=77.5952,
+                location_label="East Edge - Plot B (Demo GPS)",
+                is_location_demo=True,
                 is_demo=True,
             ),
             Report(
@@ -72,6 +112,10 @@ def seed_initial_data(db: Session) -> None:
                 status="good",
                 summary="Leaves look green and healthy.",
                 next_step="Keep normal watering and field care.",
+                latitude=12.9709,
+                longitude=77.5938,
+                location_label="South Row - Plot A (Demo GPS)",
+                is_location_demo=True,
                 is_demo=True,
             ),
         ]
@@ -125,10 +169,15 @@ def _serialize_report(report: Report) -> ReportOut:
         field_id=report.field_id,
         field_name=report.field.name,
         image_id=report.image_id,
+        image_url=f"/images/{report.image_id}" if report.image_id is not None else None,
         title=report.title,
         status=report.status,  # type: ignore[arg-type]
         summary=report.summary,
         next_step=report.next_step,
+        latitude=report.latitude,
+        longitude=report.longitude,
+        location_label=report.location_label,
+        is_location_demo=report.is_location_demo,
         is_demo=report.is_demo,
         created_at=report.created_at,
     )
@@ -137,6 +186,7 @@ def _serialize_report(report: Report) -> ReportOut:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    _ensure_report_location_columns()
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     db = SessionLocal()
     try:
@@ -302,6 +352,7 @@ async def predict_leaf(
         record.is_demo = result.is_demo
         db.commit()
 
+    lat, lng, loc_label = _simulated_location(field.name, seed_offset=record.id)
     report = Report(
         field_id=field.id,
         image_id=record.id,
@@ -309,6 +360,10 @@ async def predict_leaf(
         status=result.status,
         summary=result.summary,
         next_step=result.next_step,
+        latitude=lat,
+        longitude=lng,
+        location_label=loc_label,
+        is_location_demo=True,
         is_demo=result.is_demo,
     )
     db.add(report)
@@ -326,6 +381,10 @@ async def predict_leaf(
         confidence_score=result.confidence_score,
         summary=report.summary,
         next_step=report.next_step,
+        latitude=report.latitude,
+        longitude=report.longitude,
+        location_label=report.location_label,
+        is_location_demo=report.is_location_demo,
         is_demo=report.is_demo,
         created_at=report.created_at,
     )
@@ -356,3 +415,25 @@ def get_report(report_id: int, db: Session = Depends(get_db)) -> ReportOut:
             detail="Report not found",
         )
     return _serialize_report(report)
+
+
+@app.get("/reports/{report_id}/pdf")
+def download_report_pdf(
+    report_id: int,
+    lang: str = Query(default="en", pattern="^(en|kn|hi)$"),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Download a crop inspection report as a PDF in English, Kannada, or Hindi."""
+    report = db.query(Report).filter(Report.id == report_id).first()
+    if report is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Report not found",
+        )
+    pdf_bytes = render_report_pdf(report, lang=lang)
+    filename = f"agro-nova-report-{report.id}-{lang}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

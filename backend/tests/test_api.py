@@ -190,3 +190,19 @@ def test_predict_uses_mock_when_flag_set(client: TestClient, monkeypatch):
     )
     assert resp.status_code == 201
     assert resp.json()["is_demo"] is True
+
+
+def test_report_locations_and_multilingual_pdf(client: TestClient):
+    reports = client.get("/reports").json()
+    assert len(reports) >= 1
+    first = reports[0]
+    assert first["latitude"] is not None
+    assert first["longitude"] is not None
+    assert first["is_location_demo"] is True
+
+    for lang in ("en", "kn", "hi"):
+        pdf_resp = client.get(f"/reports/{first['id']}/pdf?lang={lang}")
+        assert pdf_resp.status_code == 200
+        assert pdf_resp.headers["content-type"] == "application/pdf"
+        assert pdf_resp.content.startswith(b"%PDF")
+        assert len(pdf_resp.content) > 1000

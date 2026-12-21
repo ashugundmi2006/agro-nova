@@ -1,6 +1,8 @@
 import { WifiOff } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { API_BASE_URL, fetchReports, type ReportItem } from './api'
+import { ActNowAlertBanner } from './components/ActNowAlertBanner'
 import { BottomNav } from './components/BottomNav'
 import { Header } from './components/Header'
 import { CheckCropScreen } from './screens/CheckCropScreen'
@@ -9,8 +11,6 @@ import { HomeScreen } from './screens/HomeScreen'
 import { ReportsScreen } from './screens/ReportsScreen'
 import type { TabId } from './types'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
-
 export default function App() {
   const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<TabId>('home')
@@ -18,6 +18,9 @@ export default function App() {
   const [isOffline, setIsOffline] = useState<boolean>(
     typeof navigator !== 'undefined' ? !navigator.onLine : false,
   )
+  const [reports, setReports] = useState<ReportItem[]>([])
+  const [selectedReportId, setSelectedReportId] = useState<number | null>(null)
+  const [alertDismissed, setAlertDismissed] = useState<boolean>(false)
 
   useEffect(() => {
     const handleOnline = () => setIsOffline(false)
@@ -30,19 +33,28 @@ export default function App() {
     }
   }, [])
 
-  useEffect(() => {
-    let cancelled = false
+  const refreshStatusAndAlerts = useCallback(() => {
     fetch(`${API_BASE_URL}/health`)
-      .then((res) => {
-        if (!cancelled) setBackendOnline(res.ok)
-      })
+      .then((res) => setBackendOnline(res.ok))
+      .catch(() => setBackendOnline(false))
+
+    fetchReports()
+      .then((items) => setReports(items))
       .catch(() => {
-        if (!cancelled) setBackendOnline(false)
+        // Keep existing alerts state on transient failure
       })
-    return () => {
-      cancelled = true
-    }
   }, [])
+
+  useEffect(() => {
+    refreshStatusAndAlerts()
+  }, [refreshStatusAndAlerts])
+
+  const actNowReports = reports.filter((r) => r.status === 'act_now')
+
+  const handleOpenReportFromAlert = (reportId: number) => {
+    setSelectedReportId(reportId)
+    setActiveTab('reports')
+  }
 
   return (
     <div className="min-h-screen bg-stone-100 text-stone-950 text-lg">
@@ -59,15 +71,38 @@ export default function App() {
           </div>
         )}
 
+        {!alertDismissed && activeTab !== 'reports' && (
+          <ActNowAlertBanner
+            actNowReports={actNowReports}
+            onOpenReport={handleOpenReportFromAlert}
+            onDismiss={() => setAlertDismissed(true)}
+          />
+        )}
+
         {activeTab === 'home' && (
           <HomeScreen onGoToCheckCrop={() => setActiveTab('check')} />
         )}
         {activeTab === 'check' && <CheckCropScreen />}
-        {activeTab === 'reports' && <ReportsScreen />}
+        {activeTab === 'reports' && (
+          <ReportsScreen
+            selectedReportId={selectedReportId}
+            onSelectReport={setSelectedReportId}
+            onReportsLoaded={setReports}
+          />
+        )}
         {activeTab === 'help' && <HelpScreen />}
       </main>
 
-      <BottomNav activeTab={activeTab} onSelect={setActiveTab} />
+      <BottomNav
+        activeTab={activeTab}
+        onSelect={(tab) => {
+          setActiveTab(tab)
+          if (tab !== 'reports') {
+            setSelectedReportId(null)
+            refreshStatusAndAlerts()
+          }
+        }}
+      />
     </div>
   )
 }

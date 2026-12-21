@@ -113,3 +113,10 @@ Omit `--once` to stream simulated readings every 5 seconds to the backend, which
  [  0,   0,   0,   0,   2,   0,   0,   0,  55,   0],
  [  4,   1,   0,   2,   1,   0,   4,   0,   0, 793]]
 ```
+
+## Phase 6: Reports, Alerts & Map
+
+- **Report History & Detail:** Filter reports by status (`All`, `Act now`, `Watch`, `Good`), open any report to view its uploaded photo, status, summary, next step, `Listen` audio, and simulated (`Demo`) GPS location.
+- **Multilingual PDF Download:** `GET /reports/{id}/pdf?lang=en|kn|hi` uses `fpdf2` + `uharfbuzz` with Noto Sans, Noto Sans Kannada, and Noto Sans Devanagari fonts in `backend/fonts/`.
+- **In-App Alerts:** Displays a high-contrast `Act now` alert banner when urgent reports exist, with one-tap navigation to the report detail.
+- **Interactive Map:** Leaflet + OpenStreetMap map on the Reports screen and Report Detail view showing simulated (`Demo`) photo locations with colour-coded markers.

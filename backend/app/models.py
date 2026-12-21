@@ -63,6 +63,10 @@ class Report(Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False)  # good | watch | act_now
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     next_step: Mapped[str] = mapped_column(Text, nullable=False)
+    latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
+    location_label: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    is_location_demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
 

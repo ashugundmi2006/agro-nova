@@ -72,9 +72,24 @@
     "clearPhoto": "Check Another Leaf",
     "emptyPhoto": "No photo picked yet. Tap the button above to pick a leaf photo."
   },
+  "alerts": {
+    "actNowTitle": "Urgent Crop Alert ({{count}})",
+    "actNowBody": "Action needed: {{title}} in {{field}}.",
+    "openReport": "Open Report",
+    "dismiss": "Hide"
+  },
   "reports": {
     "title": "Past Reports",
     "empty": "No reports yet.",
+    "filterAll": "All",
+    "openDetail": "Open Report",
+    "backToList": "Back to Reports",
+    "downloadPdf": "Download PDF",
+    "photoLabel": "Crop photo",
+    "locationTitle": "Photo Location (Demo)",
+    "mapTitle": "Photo Locations Map",
+    "mapDemoNote": "Showing simulated (Demo) photo locations.",
+    "noLocation": "No location saved for this report.",
     "items": {
       "r1": {
         "title": "Leaf problem",

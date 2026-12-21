@@ -22,10 +22,15 @@ export interface ReportItem {
   field_id: number
   field_name: string
   image_id: number | null
+  image_url: string | null
   title: string
   status: StatusLevel
   summary: string
   next_step: string
+  latitude: number | null
+  longitude: number | null
+  location_label: string | null
+  is_location_demo: boolean
   is_demo: boolean
   created_at: string
 }
@@ -81,4 +86,17 @@ export async function predictLeaf(
     throw new Error(err?.detail || `HTTP ${response.status}`)
   }
   return response.json()
+}
+
+export async function fetchReportById(id: number): Promise<ReportItem> {
+  const response = await fetch(`${API_BASE_URL}/reports/${id}`)
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return response.json()
+}
+
+export function getReportPdfUrl(id: number, lang: string): string {
+  const safeLang = lang === 'kn' || lang === 'hi' ? lang : 'en'
+  return `${API_BASE_URL}/reports/${id}/pdf?lang=${safeLang}`
 }

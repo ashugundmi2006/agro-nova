@@ -20,16 +20,17 @@
    - `UPLOAD_DIR`: `./uploads`
 
 2. **Install & Start Command:**
+   - **Root Directory:** `backend` *(or pass `--app-dir backend` to `uvicorn` if deploying from repo root)*
    - **Build:**
      ```bash
-     pip install -r backend/requirements.txt
+     pip install -r requirements.txt
      pip install torch torchvision pillow --index-url https://download.pytorch.org/whl/cpu
      ```
-   - **Start:**
+   - **Start (when Root Directory is `backend`):**
      ```bash
      uvicorn app.main:app --host 0.0.0.0 --port $PORT
      ```
-   - *(Make sure `ml/models/tomato_mobilenetv2.pth` is available if you want real MobileNetV2 predictions; otherwise the backend safely falls back to `MockLeafPredictor` marked `Demo`.)*
+   - *(Note: `ml/models/tomato_mobilenetv2.pth` is gitignored and not in GitHub. Upload it to a persistent disk or download it on startup for real AI predictions; otherwise the backend falls back to `MockLeafPredictor` marked `Demo`. Free 512 MB RAM containers may also be tight when loading PyTorch.)*
 
 ---
 

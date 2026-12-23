@@ -65,6 +65,18 @@ def test_farmer_login_and_auth_enforcement(client: TestClient):
     assert client.get("/reports", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
 
+def test_farmer_login_rate_limit(client: TestClient):
+    from app.main import _failed_login_attempts
+
+    _failed_login_attempts.clear()
+    for _ in range(5):
+        resp = client.post("/auth/login", json={"pin": "0000"})
+        assert resp.status_code == 401
+    blocked = client.post("/auth/login", json={"pin": "1234"})
+    assert blocked.status_code == 429
+    _failed_login_attempts.clear()
+
+
 def test_post_sensor_data_requires_api_key(client: TestClient):
     payload = {
         "temperature_c": 28.5,

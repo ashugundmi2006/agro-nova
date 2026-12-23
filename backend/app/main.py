@@ -1,11 +1,13 @@
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 import hmac
 import os
 from pathlib import Path
 import random
+import time
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import desc, inspect, text
@@ -226,14 +228,32 @@ def health_check() -> dict[str, str]:
     return {"status": "ok", "service": "agro-nova-backend"}
 
 
+LOGIN_WINDOW_SECONDS = 60
+LOGIN_MAX_ATTEMPTS = 5
+_failed_login_attempts: dict[str, deque[float]] = defaultdict(deque)
+
+
 @app.post("/auth/login", response_model=LoginResponse)
-def farmer_login(payload: LoginRequest) -> LoginResponse:
+def farmer_login(payload: LoginRequest, request: Request) -> LoginResponse:
     """Authenticate the farmer with their PIN and return a signed bearer token."""
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    attempts = _failed_login_attempts[client_ip]
+    while attempts and now - attempts[0] > LOGIN_WINDOW_SECONDS:
+        attempts.popleft()
+    if len(attempts) >= LOGIN_MAX_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Please wait 1 minute.",
+        )
+
     if not hmac.compare_digest(payload.pin, settings.farmer_pin):
+        attempts.append(now)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect PIN",
         )
+    attempts.clear()
     return LoginResponse(access_token=create_farmer_token())
 
 

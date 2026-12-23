@@ -83,3 +83,49 @@ class PredictOut(BaseModel):
     is_location_demo: bool = True
     is_demo: bool
     created_at: datetime
+
+
+RobotCommandType = Literal["start", "stop"]
+CommandState = Literal["pending", "acknowledged", "completed", "cancelled"]
+
+
+class FieldOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    crop_type: str
+
+
+class RobotCommandCreate(BaseModel):
+    command: RobotCommandType
+    field_id: int | None = PydanticField(default=None, ge=1)
+    field_name: str | None = PydanticField(default=None, min_length=1, max_length=120)
+    is_demo: bool = True
+
+
+class RobotCommandAck(BaseModel):
+    status: Literal["acknowledged", "completed"] = "acknowledged"
+
+
+class RobotCommandOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    field_id: int
+    field_name: str
+    command: RobotCommandType
+    status: CommandState
+    is_demo: bool
+    created_at: datetime
+    acknowledged_at: datetime | None = None
+
+
+class RobotStatusOut(BaseModel):
+    robot_status: str
+    battery_pct: int
+    field_id: int | None = None
+    field_name: str | None = None
+    latest_command: RobotCommandOut | None = None
+    is_demo: bool = True
+    updated_at: datetime | None = None

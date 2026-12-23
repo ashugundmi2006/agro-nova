@@ -12,14 +12,19 @@ from sqlalchemy.orm import Session
 from app.auth import require_device_api_key
 from app.config import settings
 from app.database import Base, SessionLocal, engine, get_db
-from app.models import Field, ImageRecord, Report, SensorReading
+from app.models import Field, ImageRecord, Report, RobotCommand, SensorReading, utc_now
 from app.pdf_export import render_report_pdf
 from app.predictor import get_predictor
 from app.schemas import (
     CropStatus,
+    FieldOut,
     ImageOut,
     PredictOut,
     ReportOut,
+    RobotCommandAck,
+    RobotCommandCreate,
+    RobotCommandOut,
+    RobotStatusOut,
     SensorReadingCreate,
     SensorReadingOut,
 )
@@ -72,13 +77,14 @@ def _ensure_report_location_columns() -> None:
 
 
 def seed_initial_data(db: Session) -> None:
-    """Seed a default field and demo reports when the database is empty."""
+    """Seed default fields and demo reports when the database is empty."""
+    for name in ("North Field", "East Field", "South Field"):
+        if db.query(Field).filter(Field.name == name).first() is None:
+            db.add(Field(name=name, crop_type="Tomato"))
+    db.commit()
+
     default_field = db.query(Field).filter(Field.name == "North Field").first()
-    if default_field is None:
-        default_field = Field(name="North Field", crop_type="Tomato")
-        db.add(default_field)
-        db.commit()
-        db.refresh(default_field)
+    assert default_field is not None
 
     if db.query(Report).count() == 0:
         demo_reports = [
@@ -437,3 +443,125 @@ def download_report_pdf(
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+def _serialize_command(cmd: RobotCommand) -> RobotCommandOut:
+    return RobotCommandOut(
+        id=cmd.id,
+        field_id=cmd.field_id,
+        field_name=cmd.field.name,
+        command=cmd.command,  # type: ignore[arg-type]
+        status=cmd.status,  # type: ignore[arg-type]
+        is_demo=cmd.is_demo,
+        created_at=cmd.created_at,
+        acknowledged_at=cmd.acknowledged_at,
+    )
+
+
+@app.get("/fields", response_model=list[FieldOut])
+def list_fields(db: Session = Depends(get_db)) -> list[FieldOut]:
+    """Return available farm fields."""
+    fields = db.query(Field).order_by(Field.id.asc()).all()
+    return [FieldOut.model_validate(f) for f in fields]
+
+
+@app.get("/robot/status", response_model=RobotStatusOut)
+def get_robot_status(db: Session = Depends(get_db)) -> RobotStatusOut:
+    """Return latest robot status, battery, active field, and latest command."""
+    latest_reading = (
+        db.query(SensorReading)
+        .order_by(desc(SensorReading.recorded_at), desc(SensorReading.id))
+        .first()
+    )
+    latest_cmd = (
+        db.query(RobotCommand)
+        .order_by(desc(RobotCommand.created_at), desc(RobotCommand.id))
+        .first()
+    )
+    if latest_reading is None:
+        return RobotStatusOut(
+            robot_status="idle",
+            battery_pct=85,
+            field_id=latest_cmd.field_id if latest_cmd else None,
+            field_name=latest_cmd.field.name if latest_cmd else "North Field",
+            latest_command=_serialize_command(latest_cmd) if latest_cmd else None,
+            is_demo=True,
+            updated_at=latest_cmd.created_at if latest_cmd else None,
+        )
+
+    return RobotStatusOut(
+        robot_status=latest_reading.robot_status,
+        battery_pct=latest_reading.battery_pct,
+        field_id=latest_reading.field_id,
+        field_name=latest_reading.field.name,
+        latest_command=_serialize_command(latest_cmd) if latest_cmd else None,
+        is_demo=latest_reading.is_demo,
+        updated_at=latest_reading.recorded_at,
+    )
+
+
+@app.post("/robot/commands", response_model=RobotCommandOut, status_code=status.HTTP_201_CREATED)
+def create_robot_command(
+    payload: RobotCommandCreate,
+    db: Session = Depends(get_db),
+) -> RobotCommandOut:
+    """Queue a start or stop command for the robot (or simulator) to poll."""
+    field = _resolve_field(db, payload.field_id, payload.field_name)
+
+    # Cancel older pending commands so the robot always acts on the latest intent
+    pending_cmds = (
+        db.query(RobotCommand)
+        .filter(RobotCommand.status == "pending")
+        .all()
+    )
+    for old_cmd in pending_cmds:
+        old_cmd.status = "cancelled"
+
+    cmd = RobotCommand(
+        field_id=field.id,
+        command=payload.command,
+        status="pending",
+        is_demo=payload.is_demo,
+    )
+    db.add(cmd)
+    db.commit()
+    db.refresh(cmd)
+    return _serialize_command(cmd)
+
+
+@app.get("/robot/commands/next", response_model=RobotCommandOut | None)
+def poll_next_robot_command(
+    _: str = Depends(require_device_api_key),
+    db: Session = Depends(get_db),
+) -> RobotCommandOut | None:
+    """Poll the oldest pending command for the robot (requires device API key)."""
+    cmd = (
+        db.query(RobotCommand)
+        .filter(RobotCommand.status == "pending")
+        .order_by(RobotCommand.created_at.asc(), RobotCommand.id.asc())
+        .first()
+    )
+    if cmd is None:
+        return None
+    return _serialize_command(cmd)
+
+
+@app.post("/robot/commands/{command_id}/ack", response_model=RobotCommandOut)
+def acknowledge_robot_command(
+    command_id: int,
+    payload: RobotCommandAck,
+    _: str = Depends(require_device_api_key),
+    db: Session = Depends(get_db),
+) -> RobotCommandOut:
+    """Acknowledge or complete a polled robot command (requires device API key)."""
+    cmd = db.query(RobotCommand).filter(RobotCommand.id == command_id).first()
+    if cmd is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Command not found",
+        )
+    cmd.status = payload.status
+    cmd.acknowledged_at = utc_now()
+    db.commit()
+    db.refresh(cmd)
+    return _serialize_command(cmd)

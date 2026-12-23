@@ -120,3 +120,11 @@ Omit `--once` to stream simulated readings every 5 seconds to the backend, which
 - **Multilingual PDF Download:** `GET /reports/{id}/pdf?lang=en|kn|hi` uses `fpdf2` + `uharfbuzz` with Noto Sans, Noto Sans Kannada, and Noto Sans Devanagari fonts in `backend/fonts/`.
 - **In-App Alerts:** Displays a high-contrast `Act now` alert banner when urgent reports exist, with one-tap navigation to the report detail.
 - **Interactive Map:** Leaflet + OpenStreetMap map on the Reports screen and Report Detail view showing simulated (`Demo`) photo locations with colour-coded markers.
+
+## Phase 7: Robot Interface (Simulated)
+
+- **Robot Screen (from Home):** Tap the **Robot Status / Robot Controls** card on Home to open the Robot screen (keeping the 4-item bottom menu).
+- **Controls:** Large, always-visible **STOP ROBOT** button, field selector (`North Field`, `East Field`, `South Field`), **Start Inspection**, and live status (`Demo`).
+- **Command Polling APIs:** `GET /fields`, `GET /robot/status`, `POST /robot/commands`, plus `X-API-Key`-protected `GET /robot/commands/next` and `POST /robot/commands/{id}/ack`.
+- **Simulator Integration:** `backend/simulator.py` polls for pending commands, acknowledges them, switches fields, and updates robot status (`inspecting` / `stopped`).
+- **API Docs:** See [docs/robot-api.md](docs/robot-api.md) for the full robot hardware integration protocol.

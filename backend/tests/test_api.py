@@ -206,3 +206,54 @@ def test_report_locations_and_multilingual_pdf(client: TestClient):
         assert pdf_resp.headers["content-type"] == "application/pdf"
         assert pdf_resp.content.startswith(b"%PDF")
         assert len(pdf_resp.content) > 1000
+
+
+def test_robot_commands_poll_and_ack(client: TestClient):
+    fields_resp = client.get("/fields")
+    assert fields_resp.status_code == 200
+    fields = fields_resp.json()
+    assert len(fields) >= 1
+    target_field = fields[0]
+
+    # Farmer queues a start command
+    cmd_resp = client.post(
+        "/robot/commands",
+        json={"command": "start", "field_id": target_field["id"], "is_demo": True},
+    )
+    assert cmd_resp.status_code == 201
+    cmd = cmd_resp.json()
+    assert cmd["command"] == "start"
+    assert cmd["status"] == "pending"
+
+    # Polling without API key is rejected
+    assert client.get("/robot/commands/next").status_code == 401
+
+    # Robot polls next command with API key
+    next_resp = client.get(
+        "/robot/commands/next",
+        headers={"X-API-Key": "test-secret-key"},
+    )
+    assert next_resp.status_code == 200
+    assert next_resp.json()["id"] == cmd["id"]
+
+    # Robot acknowledges command
+    ack_resp = client.post(
+        f"/robot/commands/{cmd['id']}/ack",
+        json={"status": "acknowledged"},
+        headers={"X-API-Key": "test-secret-key"},
+    )
+    assert ack_resp.status_code == 200
+    assert ack_resp.json()["status"] == "acknowledged"
+
+    # Queue is now empty
+    empty_resp = client.get(
+        "/robot/commands/next",
+        headers={"X-API-Key": "test-secret-key"},
+    )
+    assert empty_resp.status_code == 200
+    assert empty_resp.json() is None
+
+    # Status endpoint reflects latest command
+    status_resp = client.get("/robot/status")
+    assert status_resp.status_code == 200
+    assert status_resp.json()["latest_command"]["id"] == cmd["id"]

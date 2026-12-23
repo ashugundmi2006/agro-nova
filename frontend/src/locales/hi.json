@@ -49,8 +49,28 @@
     },
     "noSensorData": "अभी कोई रोबोट रीडिंग नहीं है। लाइव मान देखने के लिए सिम्युलेटर चलाएं।",
     "refresh": "रिफ्रेश",
+    "openRobot": "रोबोट नियंत्रण",
     "mainAction": "अभी फसल जांचें",
     "fieldLabel": "उत्तरी खेत"
+  },
+  "robot": {
+    "title": "रोबोट नियंत्रण",
+    "backToHome": "होम पर वापस जाएं",
+    "stop": "रोबोट रोकें",
+    "start": "जांच शुरू करें",
+    "selectField": "खेत चुनें",
+    "currentStatus": "रोबोट स्थिति",
+    "activeField": "खेत",
+    "lastCommand": "पिछला आदेश",
+    "noCommand": "अभी कोई नहीं",
+    "commandSent": "रोबोट को आदेश भेजा गया (डेमो)।",
+    "commandError": "आदेश नहीं भेजा जा सका। फिर से कोशिश करें।",
+    "cmdStates": {
+      "pending": "रोबोट की प्रतीक्षा",
+      "acknowledged": "रोबोट को मिला",
+      "completed": "पूरा हुआ",
+      "cancelled": "रद्द"
+    }
   },
   "checkCrop": {
     "title": "फसल जांच",

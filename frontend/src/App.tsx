@@ -9,6 +9,7 @@ import { CheckCropScreen } from './screens/CheckCropScreen'
 import { HelpScreen } from './screens/HelpScreen'
 import { HomeScreen } from './screens/HomeScreen'
 import { ReportsScreen } from './screens/ReportsScreen'
+import { RobotScreen } from './screens/RobotScreen'
 import type { TabId } from './types'
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
   )
   const [reports, setReports] = useState<ReportItem[]>([])
   const [selectedReportId, setSelectedReportId] = useState<number | null>(null)
+  const [showRobotScreen, setShowRobotScreen] = useState<boolean>(false)
   const [alertDismissed, setAlertDismissed] = useState<boolean>(false)
 
   useEffect(() => {
@@ -79,8 +81,14 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'home' && (
-          <HomeScreen onGoToCheckCrop={() => setActiveTab('check')} />
+        {activeTab === 'home' && showRobotScreen && (
+          <RobotScreen onBackToHome={() => setShowRobotScreen(false)} />
+        )}
+        {activeTab === 'home' && !showRobotScreen && (
+          <HomeScreen
+            onGoToCheckCrop={() => setActiveTab('check')}
+            onOpenRobot={() => setShowRobotScreen(true)}
+          />
         )}
         {activeTab === 'check' && <CheckCropScreen />}
         {activeTab === 'reports' && (
@@ -97,6 +105,7 @@ export default function App() {
         activeTab={activeTab}
         onSelect={(tab) => {
           setActiveTab(tab)
+          setShowRobotScreen(false)
           if (tab !== 'reports') {
             setSelectedReportId(null)
             refreshStatusAndAlerts()

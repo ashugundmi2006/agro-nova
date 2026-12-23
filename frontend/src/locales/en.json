@@ -49,8 +49,28 @@
     },
     "noSensorData": "No robot readings yet. Start the simulator to see live values.",
     "refresh": "Refresh",
+    "openRobot": "Robot Controls",
     "mainAction": "Check Crop Now",
     "fieldLabel": "North Field"
+  },
+  "robot": {
+    "title": "Robot Controls",
+    "backToHome": "Back to Home",
+    "stop": "STOP ROBOT",
+    "start": "Start Inspection",
+    "selectField": "Choose Field",
+    "currentStatus": "Robot Status",
+    "activeField": "Field",
+    "lastCommand": "Last Command",
+    "noCommand": "None yet",
+    "commandSent": "Command sent to robot (Demo).",
+    "commandError": "Could not send command. Please try again.",
+    "cmdStates": {
+      "pending": "Waiting for robot",
+      "acknowledged": "Received by robot",
+      "completed": "Done",
+      "cancelled": "Cancelled"
+    }
   },
   "checkCrop": {
     "title": "Check Crop",

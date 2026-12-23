@@ -17,6 +17,7 @@ import type { StatusLevel } from '../types'
 
 interface HomeScreenProps {
   onGoToCheckCrop: () => void
+  onOpenRobot: () => void
 }
 
 function getSummaryKey(status: StatusLevel): string {
@@ -25,7 +26,7 @@ function getSummaryKey(status: StatusLevel): string {
   return 'home.cropSummaryWatch'
 }
 
-export function HomeScreen({ onGoToCheckCrop }: HomeScreenProps) {
+export function HomeScreen({ onGoToCheckCrop, onOpenRobot }: HomeScreenProps) {
   const { t } = useTranslation()
   const [reading, setReading] = useState<SensorReading | null>(null)
   const [loading, setLoading] = useState<boolean>(true)
@@ -182,7 +183,11 @@ export function HomeScreen({ onGoToCheckCrop }: HomeScreenProps) {
           </p>
         </div>
 
-        <div className="bg-white border-2 border-stone-300 rounded-2xl p-4 space-y-1">
+        <button
+          type="button"
+          onClick={onOpenRobot}
+          className="bg-white border-2 border-stone-800 hover:bg-stone-100 rounded-2xl p-4 space-y-1 text-left"
+        >
           <div className="flex items-center gap-2 text-stone-700 font-bold text-base">
             <Bot className="w-5 h-5 text-green-800 shrink-0" aria-hidden="true" />
             <span>{t('home.robotStatus')}</span>
@@ -190,7 +195,10 @@ export function HomeScreen({ onGoToCheckCrop }: HomeScreenProps) {
           <p className="text-lg font-extrabold text-stone-950 leading-snug">
             {robotLabel} ({batteryText})
           </p>
-        </div>
+          <p className="text-sm font-bold text-green-900 underline">
+            {t('home.openRobot')}
+          </p>
+        </button>
       </section>
 
       {reading.is_demo && (

@@ -71,3 +71,17 @@ class Report(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
 
     field: Mapped["Field"] = relationship(back_populates="reports")
+
+
+class RobotCommand(Base):
+    __tablename__ = "robot_commands"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    field_id: Mapped[int] = mapped_column(ForeignKey("fields.id"), nullable=False, index=True)
+    command: Mapped[str] = mapped_column(String(20), nullable=False)  # start | stop
+    status: Mapped[str] = mapped_column(String(20), default="pending", nullable=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, index=True)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    field: Mapped["Field"] = relationship()

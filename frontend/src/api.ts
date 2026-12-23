@@ -100,3 +100,65 @@ export function getReportPdfUrl(id: number, lang: string): string {
   const safeLang = lang === 'kn' || lang === 'hi' ? lang : 'en'
   return `${API_BASE_URL}/reports/${id}/pdf?lang=${safeLang}`
 }
+
+export interface FieldItem {
+  id: number
+  name: string
+  crop_type: string
+}
+
+export interface RobotCommandItem {
+  id: number
+  field_id: number
+  field_name: string
+  command: 'start' | 'stop'
+  status: 'pending' | 'acknowledged' | 'completed' | 'cancelled'
+  is_demo: boolean
+  created_at: string
+  acknowledged_at: string | null
+}
+
+export interface RobotStatusResponse {
+  robot_status: string
+  battery_pct: number
+  field_id: number | null
+  field_name: string | null
+  latest_command: RobotCommandItem | null
+  is_demo: boolean
+  updated_at: string | null
+}
+
+export async function fetchFields(): Promise<FieldItem[]> {
+  const response = await fetch(`${API_BASE_URL}/fields`)
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function fetchRobotStatus(): Promise<RobotStatusResponse> {
+  const response = await fetch(`${API_BASE_URL}/robot/status`)
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return response.json()
+}
+
+export async function sendRobotCommand(
+  command: 'start' | 'stop',
+  fieldId?: number,
+): Promise<RobotCommandItem> {
+  const response = await fetch(`${API_BASE_URL}/robot/commands`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      command,
+      field_id: fieldId ?? null,
+      is_demo: true,
+    }),
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return response.json()
+}

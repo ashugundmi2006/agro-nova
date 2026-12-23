@@ -129,3 +129,12 @@ class RobotStatusOut(BaseModel):
     latest_command: RobotCommandOut | None = None
     is_demo: bool = True
     updated_at: datetime | None = None
+
+
+class LoginRequest(BaseModel):
+    pin: str = PydanticField(min_length=4, max_length=20)
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"

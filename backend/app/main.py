@@ -1,4 +1,6 @@
 from contextlib import asynccontextmanager
+import hmac
+import os
 from pathlib import Path
 import random
 from uuid import uuid4
@@ -9,7 +11,7 @@ from fastapi.responses import FileResponse, Response
 from sqlalchemy import desc, inspect, text
 from sqlalchemy.orm import Session
 
-from app.auth import require_device_api_key
+from app.auth import create_farmer_token, require_device_api_key, require_farmer_auth
 from app.config import settings
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import Field, ImageRecord, Report, RobotCommand, SensorReading, utc_now
@@ -19,6 +21,8 @@ from app.schemas import (
     CropStatus,
     FieldOut,
     ImageOut,
+    LoginRequest,
+    LoginResponse,
     PredictOut,
     ReportOut,
     RobotCommandAck,
@@ -202,14 +206,14 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="AGRO NOVA API", version="0.3.0", lifespan=lifespan)
+cors_origins_env = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+cors_origins = [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
+
+app = FastAPI(title="AGRO NOVA API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -220,6 +224,17 @@ app.add_middleware(
 def health_check() -> dict[str, str]:
     """Return service health status for frontend connectivity checks."""
     return {"status": "ok", "service": "agro-nova-backend"}
+
+
+@app.post("/auth/login", response_model=LoginResponse)
+def farmer_login(payload: LoginRequest) -> LoginResponse:
+    """Authenticate the farmer with their PIN and return a signed bearer token."""
+    if not hmac.compare_digest(payload.pin, settings.farmer_pin):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect PIN",
+        )
+    return LoginResponse(access_token=create_farmer_token())
 
 
 @app.post("/sensor-data", response_model=SensorReadingOut, status_code=status.HTTP_201_CREATED)
@@ -249,6 +264,7 @@ def create_sensor_reading(
 def list_sensor_readings(
     field_id: int | None = Query(default=None, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
+    _: str = Depends(require_farmer_auth),
     db: Session = Depends(get_db),
 ) -> list[SensorReadingOut]:
     """Return latest sensor readings, newest first."""
@@ -324,7 +340,11 @@ async def upload_image(
 
 
 @app.get("/images/{image_id}")
-def get_image(image_id: int, db: Session = Depends(get_db)) -> FileResponse:
+def get_image(
+    image_id: int,
+    _: str = Depends(require_farmer_auth),
+    db: Session = Depends(get_db),
+) -> FileResponse:
     """Serve a previously uploaded crop image."""
     record = db.query(ImageRecord).filter(ImageRecord.id == image_id).first()
     if record is None or not Path(record.file_path).exists():
@@ -339,6 +359,7 @@ def get_image(image_id: int, db: Session = Depends(get_db)) -> FileResponse:
 async def predict_leaf(
     file: UploadFile = File(...),
     field_name: str = Form(default="North Field"),
+    _: str = Depends(require_farmer_auth),
     db: Session = Depends(get_db),
 ) -> PredictOut:
     """Check a farmer-uploaded leaf photo and save the result as a report."""
@@ -399,6 +420,7 @@ async def predict_leaf(
 @app.get("/reports", response_model=list[ReportOut])
 def list_reports(
     limit: int = Query(default=50, ge=1, le=100),
+    _: str = Depends(require_farmer_auth),
     db: Session = Depends(get_db),
 ) -> list[ReportOut]:
     """Return crop inspection reports, newest first."""
@@ -412,7 +434,11 @@ def list_reports(
 
 
 @app.get("/reports/{report_id}", response_model=ReportOut)
-def get_report(report_id: int, db: Session = Depends(get_db)) -> ReportOut:
+def get_report(
+    report_id: int,
+    _: str = Depends(require_farmer_auth),
+    db: Session = Depends(get_db),
+) -> ReportOut:
     """Return a single crop inspection report by ID."""
     report = db.query(Report).filter(Report.id == report_id).first()
     if report is None:
@@ -427,6 +453,7 @@ def get_report(report_id: int, db: Session = Depends(get_db)) -> ReportOut:
 def download_report_pdf(
     report_id: int,
     lang: str = Query(default="en", pattern="^(en|kn|hi)$"),
+    _: str = Depends(require_farmer_auth),
     db: Session = Depends(get_db),
 ) -> Response:
     """Download a crop inspection report as a PDF in English, Kannada, or Hindi."""
@@ -459,14 +486,20 @@ def _serialize_command(cmd: RobotCommand) -> RobotCommandOut:
 
 
 @app.get("/fields", response_model=list[FieldOut])
-def list_fields(db: Session = Depends(get_db)) -> list[FieldOut]:
+def list_fields(
+    _: str = Depends(require_farmer_auth),
+    db: Session = Depends(get_db),
+) -> list[FieldOut]:
     """Return available farm fields."""
     fields = db.query(Field).order_by(Field.id.asc()).all()
     return [FieldOut.model_validate(f) for f in fields]
 
 
 @app.get("/robot/status", response_model=RobotStatusOut)
-def get_robot_status(db: Session = Depends(get_db)) -> RobotStatusOut:
+def get_robot_status(
+    _: str = Depends(require_farmer_auth),
+    db: Session = Depends(get_db),
+) -> RobotStatusOut:
     """Return latest robot status, battery, active field, and latest command."""
     latest_reading = (
         db.query(SensorReading)
@@ -503,6 +536,7 @@ def get_robot_status(db: Session = Depends(get_db)) -> RobotStatusOut:
 @app.post("/robot/commands", response_model=RobotCommandOut, status_code=status.HTTP_201_CREATED)
 def create_robot_command(
     payload: RobotCommandCreate,
+    _: str = Depends(require_farmer_auth),
     db: Session = Depends(get_db),
 ) -> RobotCommandOut:
     """Queue a start or stop command for the robot (or simulator) to poll."""

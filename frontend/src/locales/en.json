@@ -23,11 +23,22 @@
     "listen": "Listen",
     "stopListening": "Stop",
     "loading": "Loading...",
-    "offline": "No internet connection. Showing saved sample view.",
+    "offline": "No internet connection. Showing last saved data.",
     "error": "Could not load data. Please try again.",
     "retry": "Try Again",
     "backendConnected": "Server ready",
     "backendDisconnected": "Server offline"
+  },
+  "auth": {
+    "title": "Farmer Sign In",
+    "subtitle": "Enter your 4-digit PIN to see your farm data and control the robot.",
+    "pinLabel": "Farmer PIN",
+    "pinPlaceholder": "Enter PIN (Demo: 1234)",
+    "signIn": "Sign In",
+    "signingIn": "Signing in...",
+    "signOut": "Sign Out",
+    "wrongPin": "Wrong PIN. Please try again.",
+    "networkError": "Cannot reach server. Please check internet and try again."
   },
   "home": {
     "cropStatusTitle": "Field Crop Status",

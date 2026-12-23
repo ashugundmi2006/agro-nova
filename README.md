@@ -128,3 +128,11 @@ Omit `--once` to stream simulated readings every 5 seconds to the backend, which
 - **Command Polling APIs:** `GET /fields`, `GET /robot/status`, `POST /robot/commands`, plus `X-API-Key`-protected `GET /robot/commands/next` and `POST /robot/commands/{id}/ack`.
 - **Simulator Integration:** `backend/simulator.py` polls for pending commands, acknowledges them, switches fields, and updates robot status (`inspecting` / `stopped`).
 - **API Docs:** See [docs/robot-api.md](docs/robot-api.md) for the full robot hardware integration protocol.
+
+## Phase 8: Offline PWA, Farmer Login & Release
+
+- **Installable PWA & Offline Reports:** Configured via `vite-plugin-pwa` with app icons in `frontend/public/icons/`. Last saved reports and sensor readings are cached locally so farmers can view them offline.
+- **Simple Farmer Login:** `POST /auth/login` verifies `FARMER_PIN` (set in `backend/.env`, default demo PIN `1234`) and issues an HMAC-signed bearer token protecting all farmer data, PDFs, images, predictions, and robot commands.
+- **Docs:**
+  - Farmer User Guide: [docs/farmer-guide.md](docs/farmer-guide.md)
+  - Deployment & Free Hosting Guide: [docs/deployment.md](docs/deployment.md)

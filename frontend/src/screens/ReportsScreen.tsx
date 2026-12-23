@@ -10,9 +10,10 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  API_BASE_URL,
   fetchReportById,
   fetchReports,
+  getCachedReports,
+  getImageUrl,
   getReportPdfUrl,
   type ReportItem,
 } from '../api'
@@ -49,7 +50,13 @@ export function ReportsScreen({
       setReports(data)
       onReportsLoaded?.(data)
     } catch {
-      setError(true)
+      const cached = getCachedReports()
+      if (cached.length > 0) {
+        setReports(cached)
+        onReportsLoaded?.(cached)
+      } else {
+        setError(true)
+      }
     } finally {
       setLoading(false)
     }
@@ -154,7 +161,7 @@ export function ReportsScreen({
 
           {detailReport.image_url && (
             <img
-              src={`${API_BASE_URL}${detailReport.image_url}`}
+              src={getImageUrl(detailReport.image_url)}
               alt={t('reports.photoLabel')}
               className="w-full max-h-64 object-cover rounded-xl border-2 border-stone-300"
             />

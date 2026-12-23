@@ -10,7 +10,11 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchLatestSensorData, type SensorReading } from '../api'
+import {
+  fetchLatestSensorData,
+  getCachedSensorReading,
+  type SensorReading,
+} from '../api'
 import { ListenButton } from '../components/ListenButton'
 import { StatusBadge } from '../components/StatusBadge'
 import type { StatusLevel } from '../types'
@@ -39,7 +43,12 @@ export function HomeScreen({ onGoToCheckCrop, onOpenRobot }: HomeScreenProps) {
       const latest = await fetchLatestSensorData()
       setReading(latest)
     } catch {
-      setError(true)
+      const cached = getCachedSensorReading()
+      if (cached) {
+        setReading(cached)
+      } else {
+        setError(true)
+      }
     } finally {
       setLoading(false)
     }

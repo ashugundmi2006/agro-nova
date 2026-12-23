@@ -1,9 +1,11 @@
-import { Globe, Wifi, WifiOff } from 'lucide-react'
+import { Globe, LogOut, Wifi, WifiOff } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 interface HeaderProps {
   backendOnline: boolean | null
   isOffline: boolean
+  isSignedIn: boolean
+  onSignOut: () => void
 }
 
 const LANGUAGES = [
@@ -12,7 +14,12 @@ const LANGUAGES = [
   { code: 'hi', labelKey: 'languages.hi' },
 ] as const
 
-export function Header({ backendOnline, isOffline }: HeaderProps) {
+export function Header({
+  backendOnline,
+  isOffline,
+  isSignedIn,
+  onSignOut,
+}: HeaderProps) {
   const { t, i18n } = useTranslation()
 
   return (
@@ -28,17 +35,30 @@ export function Header({ backendOnline, isOffline }: HeaderProps) {
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 text-sm font-bold px-2.5 py-1 rounded-lg bg-green-900 border border-green-700">
-            {isOffline || backendOnline === false ? (
-              <>
-                <WifiOff className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-                <span>{t('common.backendDisconnected')}</span>
-              </>
-            ) : (
-              <>
-                <Wifi className="w-4 h-4 text-green-300 shrink-0" aria-hidden="true" />
-                <span>{t('common.backendConnected')}</span>
-              </>
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="inline-flex items-center gap-1.5 text-sm font-bold px-2.5 py-1 rounded-lg bg-green-900 border border-green-700">
+              {isOffline || backendOnline === false ? (
+                <>
+                  <WifiOff className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                  <span>{t('common.backendDisconnected')}</span>
+                </>
+              ) : (
+                <>
+                  <Wifi className="w-4 h-4 text-green-300 shrink-0" aria-hidden="true" />
+                  <span>{t('common.backendConnected')}</span>
+                </>
+              )}
+            </div>
+
+            {isSignedIn && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="min-h-[48px] px-3 py-1.5 rounded-xl bg-green-900 hover:bg-green-800 border border-green-700 text-white text-sm font-bold inline-flex items-center gap-1.5"
+              >
+                <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{t('auth.signOut')}</span>
+              </button>
             )}
           </div>
         </div>

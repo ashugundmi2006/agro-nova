@@ -422,6 +422,8 @@ async def predict_leaf(
         image_id=record.id,
         image_url=f"/images/{record.id}",
         field_name=field.name,
+        label=result.label,
+        is_not_tomato=result.label == "not_tomato",
         title=report.title,
         status=result.status,
         confidence_level=result.confidence_level,

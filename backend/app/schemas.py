@@ -71,6 +71,8 @@ class PredictOut(BaseModel):
     image_id: int
     image_url: str
     field_name: str
+    label: str = "unknown"
+    is_not_tomato: bool = False
     title: str
     status: CropStatus
     confidence_level: ConfidenceLevel

@@ -174,6 +174,19 @@ class TomatoMobileNetPredictor:
         confidence = float(conf_tensor.item())
         label = self.class_names[int(idx_tensor.item())]
 
+        if label == "not_tomato" and confidence >= 0.50:
+            confidence_level: ConfidenceLevel = "high" if confidence >= 0.85 else "medium"
+            return PredictionResult(
+                label="not_tomato",
+                title="This does not look like a tomato leaf",
+                status="watch",
+                confidence_score=round(confidence, 4),
+                confidence_level=confidence_level,
+                summary="This does not look like a tomato leaf. Only tomato leaves are supported.",
+                next_step="Please take a clear photo of a tomato leaf.",
+                is_demo=False,
+            )
+
         if confidence < self.confidence_threshold:
             return PredictionResult(
                 label="uncertain",

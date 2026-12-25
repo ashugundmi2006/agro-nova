@@ -172,6 +172,9 @@ export interface PredictResponse {
   image_id: number
   image_url: string
   field_name: string
+  crop?: string | null
+  label?: string
+  is_not_tomato?: boolean
   title: string
   status: StatusLevel
   confidence_level: ConfidenceLevel

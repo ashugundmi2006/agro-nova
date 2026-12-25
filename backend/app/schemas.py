@@ -71,6 +71,7 @@ class PredictOut(BaseModel):
     image_id: int
     image_url: str
     field_name: str
+    crop: str | None = None
     label: str = "unknown"
     is_not_tomato: bool = False
     title: str

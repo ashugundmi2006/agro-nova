@@ -100,6 +100,17 @@
       "low": "Not sure, please ask an expert"
     },
     "resultTitle": "Crop Check Result",
+    "notTomato": "This does not look like a tomato leaf",
+    "unsupportedCrop": "This crop or photo is not supported",
+    "uncertain": "Not sure, please ask an expert",
+    "unavailable": "Crop check is currently unavailable",
+    "cropLabel": "Crop",
+    "crops": {
+      "tomato": "Tomato",
+      "paddy": "Paddy (Rice)",
+      "maize": "Maize (Corn)",
+      "banana": "Banana"
+    },
     "clearPhoto": "Check Another Leaf",
     "emptyPhoto": "No photo picked yet. Tap the button above to pick a leaf photo."
   },

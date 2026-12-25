@@ -205,6 +205,7 @@ async def lifespan(_: FastAPI):
         seed_initial_data(db)
     finally:
         db.close()
+    get_predictor()
     yield
 
 
@@ -422,8 +423,9 @@ async def predict_leaf(
         image_id=record.id,
         image_url=f"/images/{record.id}",
         field_name=field.name,
+        crop=result.crop,
         label=result.label,
-        is_not_tomato=result.label == "not_tomato",
+        is_not_tomato=result.label in {"not_tomato", "not_supported"},
         title=report.title,
         status=result.status,
         confidence_level=result.confidence_level,

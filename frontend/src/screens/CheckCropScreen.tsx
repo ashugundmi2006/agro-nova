@@ -69,8 +69,20 @@ export function CheckCropScreen() {
     ? t(`checkCrop.confidence.${result.confidence_level}`)
     : ''
 
+  const displayTitle = result
+    ? result.label === 'unavailable'
+      ? t('checkCrop.unavailable')
+      : result.label === 'uncertain'
+        ? t('checkCrop.uncertain')
+        : result.label === 'not_tomato'
+          ? t('checkCrop.notTomato')
+          : result.label === 'not_supported' || result.is_not_tomato
+            ? t('checkCrop.unsupportedCrop')
+            : result.title
+    : ''
+
   const spokenResult = result
-    ? `${result.title}. ${t(`status.${result.status}`)}. ${t('checkCrop.confidenceLabel')}: ${confidenceText}. ${result.summary} ${result.next_step}`
+    ? `${displayTitle}. ${t(`status.${result.status}`)}. ${t('checkCrop.confidenceLabel')}: ${confidenceText}. ${result.summary} ${result.next_step}`
     : ''
 
   return (
@@ -146,8 +158,14 @@ export function CheckCropScreen() {
               <StatusBadge status={result.status} large />
 
               <p className="text-xl font-extrabold text-stone-950">
-                {result.title}
+                {displayTitle}
               </p>
+
+              {result.crop && (
+                <p className="text-lg font-bold text-stone-800">
+                  {t('checkCrop.cropLabel')}: {t(`checkCrop.crops.${result.crop}`)}
+                </p>
+              )}
 
               <p className="text-lg font-bold text-stone-800">
                 {t('checkCrop.confidenceLabel')}: {confidenceText}

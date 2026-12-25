@@ -221,16 +221,37 @@ def test_predict_validation_and_saved_demo_report(client: TestClient, farmer_hea
     assert img_resp.status_code == 200
 
 
-def test_predict_uses_mock_when_flag_set(client: TestClient, farmer_headers: dict[str, str], monkeypatch):
-    monkeypatch.setenv("AGRO_NOVA_USE_MOCK_PREDICTOR", "1")
+def test_get_predictor_returns_unavailable_when_model_missing(
+    client: TestClient, farmer_headers: dict[str, str], tmp_path, monkeypatch, caplog
+):
+    import logging
+    from app import predictor as pred_mod
+
+    monkeypatch.setattr(pred_mod, "_cached_predictor", None)
+    monkeypatch.setattr(pred_mod, "MODELS_DIR", tmp_path)
+
+    with caplog.at_level(logging.WARNING, logger=pred_mod.logger.name):
+        result = pred_mod.get_predictor()
+
+    assert isinstance(result, pred_mod.UnavailablePredictor)
+    assert any("UnavailablePredictor" in rec.message for rec in caplog.records)
+
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), color=(34, 139, 34)).save(buf, format="PNG")
     resp = client.post(
         "/predict",
         headers=farmer_headers,
-        files={"file": ("tomato_leaf.png", b"\x89PNG\r\n\x1a\nleaf", "image/png")},
+        files={"file": ("tomato_leaf.png", buf.getvalue(), "image/png")},
         data={"field_name": "North Field"},
     )
     assert resp.status_code == 201
-    assert resp.json()["is_demo"] is True
+    body = resp.json()
+    assert body["label"] == "unavailable"
+    assert body["crop"] is None
+    assert body["is_demo"] is False
+    combined = f"{body['title']} {body['summary']} {body['next_step']}".lower()
+    for forbidden in ("blight", "blast", "rust", "sigatoka", "pesticide", "fungicide", "spray"):
+        assert forbidden not in combined
 
 
 def test_report_locations_and_multilingual_pdf(client: TestClient, farmer_headers: dict[str, str]):
@@ -299,3 +320,145 @@ def test_robot_commands_poll_and_ack(client: TestClient, farmer_headers: dict[st
     status_resp = client.get("/robot/status", headers=farmer_headers)
     assert status_resp.status_code == 200
     assert status_resp.json()["latest_command"]["id"] == cmd["id"]
+
+
+def test_predict_stage1_not_supported_returns_no_disease_or_advice(
+    client: TestClient, farmer_headers: dict[str, str], monkeypatch
+):
+    from app.predictor import PredictionResult
+
+    class _StubNotSupported:
+        def predict(self, image_bytes: bytes, filename: str) -> PredictionResult:
+            return PredictionResult(
+                label="not_supported",
+                crop=None,
+                title="This crop or photo is not supported",
+                status="watch",
+                confidence_score=0.91,
+                confidence_level="high",
+                summary="Only tomato, paddy, maize, and banana leaves are supported.",
+                next_step="Please take a clear photo of a tomato, paddy, maize, or banana leaf.",
+                is_demo=False,
+            )
+
+    monkeypatch.setattr("app.main.get_predictor", lambda: _StubNotSupported())
+
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), color=(180, 160, 60)).save(buf, format="PNG")
+    resp = client.post(
+        "/predict",
+        headers=farmer_headers,
+        files={"file": ("wheat.png", buf.getvalue(), "image/png")},
+        data={"field_name": "North Field"},
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["label"] == "not_supported"
+    assert body["crop"] is None
+    assert body["is_not_tomato"] is True
+    combined = f"{body['title']} {body['summary']} {body['next_step']}".lower()
+    for forbidden in ("blight", "blast", "spot", "mold", "virus", "mite", "pesticide", "fungicide", "spray"):
+        assert forbidden not in combined
+
+
+def test_predict_stage2_uncertain_returns_no_pesticide_advice(
+    client: TestClient, farmer_headers: dict[str, str], monkeypatch
+):
+    from app.predictor import PredictionResult
+
+    class _StubStage2Uncertain:
+        def predict(self, image_bytes: bytes, filename: str) -> PredictionResult:
+            return PredictionResult(
+                label="uncertain",
+                crop="paddy",
+                title="Not sure, please ask an expert",
+                status="act_now",
+                confidence_score=0.52,
+                confidence_level="low",
+                summary="Not sure about this leaf photo.",
+                next_step="Take a clearer photo in daylight, or ask your local agriculture officer or Krishi Vigyan Kendra.",
+                is_demo=False,
+            )
+
+    monkeypatch.setattr("app.main.get_predictor", lambda: _StubStage2Uncertain())
+
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), color=(80, 140, 60)).save(buf, format="PNG")
+    resp = client.post(
+        "/predict",
+        headers=farmer_headers,
+        files={"file": ("paddy.png", buf.getvalue(), "image/png")},
+        data={"field_name": "North Field"},
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["label"] == "uncertain"
+    assert body["crop"] == "paddy"
+    combined = f"{body['title']} {body['summary']} {body['next_step']}".lower()
+    for forbidden in ("pesticide", "fungicide", "spray", "dose", "ml"):
+        assert forbidden not in combined
+
+
+def test_predict_stage2_disease_includes_optional_crop_field(
+    client: TestClient, farmer_headers: dict[str, str], monkeypatch
+):
+    from app.predictor import PredictionResult
+
+    class _StubStage2Disease:
+        def predict(self, image_bytes: bytes, filename: str) -> PredictionResult:
+            return PredictionResult(
+                label="Paddy___Blast",
+                crop="paddy",
+                title="Paddy leaf problem: Leaf blast",
+                status="act_now",
+                confidence_score=0.93,
+                confidence_level="high",
+                summary="Spindle-shaped spots seen on the paddy leaf.",
+                next_step="Show this paddy leaf to your local agriculture officer or Krishi Vigyan Kendra.",
+                is_demo=False,
+            )
+
+    monkeypatch.setattr("app.main.get_predictor", lambda: _StubStage2Disease())
+
+    buf = BytesIO()
+    Image.new("RGB", (64, 64), color=(60, 120, 60)).save(buf, format="PNG")
+    resp = client.post(
+        "/predict",
+        headers=farmer_headers,
+        files={"file": ("paddy_blast.png", buf.getvalue(), "image/png")},
+        data={"field_name": "North Field"},
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["crop"] == "paddy"
+    assert body["label"] == "Paddy___Blast"
+
+
+def test_locale_files_have_identical_keys_and_phase_b_keys():
+    import json
+    from pathlib import Path
+
+    locales_dir = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
+
+    def flatten_keys(d: dict, prefix: str = "") -> set[str]:
+        keys: set[str] = set()
+        for k, v in d.items():
+            full = f"{prefix}.{k}" if prefix else k
+            if isinstance(v, dict):
+                keys |= flatten_keys(v, full)
+            else:
+                keys.add(full)
+        return keys
+
+    key_sets = {}
+    for lang in ("en", "kn", "hi"):
+        data = json.loads((locales_dir / f"{lang}.json").read_text(encoding="utf-8"))
+        cc = data["checkCrop"]
+        for req_key in ("notTomato", "unsupportedCrop", "uncertain", "unavailable", "cropLabel"):
+            assert cc[req_key].strip()
+        for crop_key in ("tomato", "paddy", "maize", "banana"):
+            assert cc["crops"][crop_key].strip()
+        key_sets[lang] = flatten_keys(data)
+
+    assert key_sets["en"] == key_sets["kn"] == key_sets["hi"]
+    assert len(key_sets["en"]) == 126
